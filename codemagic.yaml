@@ -49,6 +49,7 @@ workflows:
       - name: Prepare installation
         script: |
           set -e
+          export PATH="$HOME/.cargo/bin:$(brew --prefix bison)/bin:$PATH"
           cd "$CM_BUILD_DIR/UniXNU"
           ./unixnu defconfig sheng_macos_defconfig -D ../device --os macos-27
           ./unixnu fetch --os macos-27
@@ -56,6 +57,9 @@ workflows:
       - name: Build images (package.sh)
         script: |
           set -e
+          export PATH="$HOME/.cargo/bin:$(brew --prefix bison)/bin:$PATH"
+          which cargo || true
+          which rustup || true
           cd "$CM_BUILD_DIR/device"
           scripts/package.sh --os macos --page-size 16k --ram 12gb \
             --gpu-backend native --unixnu ../UniXNU --uefi ../uefi-sheng --init-data
