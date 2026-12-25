@@ -35,8 +35,7 @@ workflows:
           LLVM_PREFIX=$(brew --prefix llvm)
           LLD_PREFIX=$(brew --prefix lld)
           BISON_PREFIX=$(brew --prefix bison)
-          echo "$HOME/.cargo/bin" >> "$CM_ENV"
-          echo "$BISON_PREFIX/bin" >> "$CM_ENV"
+          echo "PATH=$HOME/.cargo/bin:$BISON_PREFIX/bin:$PATH" >> "$CM_ENV"
           mkdir -p "$CM_BUILD_DIR/uefi-toolchain"
           for name in clang llvm-lib llvm-rc llvm-nm llvm-objcopy; do
             ln -sf "$LLVM_PREFIX/bin/$name" "$CM_BUILD_DIR/uefi-toolchain/$name"
