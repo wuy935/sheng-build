@@ -54,6 +54,111 @@ workflows:
       - name: Prepare installation
         script: |
           set -e
+                    export PATH="$CM_BUILD_DIR/ipsw-bin:$(brew --prefix rustup)/bin:$HOME/.cargo/bin:$(brew --prefix bison)/bin:$PATH"
+          if [ -d "/Applications/Xcode_26.6.app/Contents/Developer" ]; then
+            export DEVELOPER_DIR="/Applications/Xcode_26.6.app/Contents/Developer"
+          else
+            export DEVELOPER_DIR="$(xcode-select -p)"
+          fi
+          export CLANG_BIN="$CM_BUILD_DIR/uefi-toolchain/"
+          export NATIVE_METAL_DIR="$CM_BUILD_DIR/NativeMetal"
+          export UNIXNU_NATIVEMETAL_DIR="$CM_BUILD_DIR/NativeMetal"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          which clang
+          clang --version | head -2
+          cd "$CM_BUILD_DIR/UniXNU"
+          ./unixnu defconfig sheng_macos_defconfig -D ../device --os macos-27
+          ./unixnu fetch --os macos-27
+          python3 ../device/scripts/prepare-macos-install.py
+      - name: Build images (package.sh)
+        script: |
+          set -e
+                    export PATH="$CM_BUILD_DIR/ipsw-bin:$(brew --prefix rustup)/bin:$HOME/.cargo/bin:$(brew --prefix bison)/bin:$PATH"
+          if [ -d "/Applications/Xcode_26.6.app/Contents/Developer" ]; then
+            export DEVELOPER_DIR="/Applications/Xcode_26.6.app/Contents/Developer"
+          else
+            export DEVELOPER_DIR="$(xcode-select -p)"
+          fi
+          export CLANG_BIN="$CM_BUILD_DIR/uefi-toolchain/"
+          export NATIVE_METAL_DIR="$CM_BUILD_DIR/NativeMetal"
+          export UNIXNU_NATIVEMETAL_DIR="$CM_BUILD_DIR/NativeMetal"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          which clang
+          clang --version | head -2
+          which cargo || true
+          which rustup || true
+          cd "$CM_BUILD_DIR/device"
+          scripts/package.sh --os macos --page-size 16k --ram 12gb \
+            --gpu-backend native --unixnu ../UniXNU --uefi ../uefi-sheng --init-data
+      - name: Stage artifacts
+        script: |
+          set -e
+          W="$CM_BUILD_DIR/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos"
+          mkdir -p "$CM_BUILD_DIR/artifacts"
+          cp "$W"/boot/boot*.img "$W/payload/payload.img" "$W/kernel/kernel.macho" \
+             "$W/package.manifest.json" "$CM_BUILD_DIR/artifacts/"
+          cp "$W/runtime/data.dbr" "$CM_BUILD_DIR/artifacts/" || true
+          cp "$W/package.manifest.json" "$CM_BUILD_OUTPUT_DIR/" || true
+    artifacts:
+      - artifacts/*
+# Codemagic 备选路径：对齐 README 的 v1.0.0 + package 产物
+# 源码固定在同步 fork 的 v1.0.0 标签，UEFI 用官方 package.yml 的 f8cd5789。
+# 只产出 boot 包（小 artifact）；17.6 GiB 根镜像沿用本地已校验的 macOS 27.3 26C5035r。
+workflows:
+  sheng-macos-package:
+    name: sheng macOS 27.3 package (v1.0.0)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      xcode: 26.6
+      vars:
+        UNIXNU_UNIQUE_CHIP_ID: 43224bc7
+        UNIXNU_LAB_PASSWORD: wuy9315
+        INIT_DATA: "true"
+        USES_SEED: "true"
+        OS_PROFILE: macos
+        PAGE_SIZE: 16k
+        RAM_TARGET: 12gb
+    scripts:
+      - name: Check out sources
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          git clone --recurse-submodules https://github.com/wuy935/UniXNU-sheng-upstream.git device
+          cd device && git checkout v1.0.0 && cd ..
+          git clone --recurse-submodules https://github.com/UniXNU/UniXNU.git UniXNU
+          git clone https://github.com/UniXNU/NativeMetal.git NativeMetal
+          git clone https://github.com/UniXNU/uefi-sheng.git uefi-sheng
+          cd uefi-sheng && git checkout f8cd5789f33614fabee0901fbb512b050efbaa58 && cd ..
+      - name: Install build tools
+        script: |
+          set -e
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew install dtc llvm lld cmake mtools ninja bison pkgconf rustup unifdef openssl@3 zstd ipsw glslang
+          LLVM_PREFIX=$(brew --prefix llvm)
+          LLD_PREFIX=$(brew --prefix lld)
+          BISON_PREFIX=$(brew --prefix bison)
+          echo "PATH=$HOME/.cargo/bin:$BISON_PREFIX/bin:$PATH" >> "$CM_ENV"
+          mkdir -p "$CM_BUILD_DIR/uefi-toolchain"
+          for name in clang llvm-lib llvm-rc llvm-nm llvm-objcopy; do
+            ln -sf "$LLVM_PREFIX/bin/$name" "$CM_BUILD_DIR/uefi-toolchain/$name"
+          done
+          ln -sf "$LLD_PREFIX/bin/lld-link" "$CM_BUILD_DIR/uefi-toolchain/lld-link"
+          echo "CLANG_BIN=$CM_BUILD_DIR/uefi-toolchain/" >> "$CM_ENV"
+          echo "NATIVE_METAL_DIR=$CM_BUILD_DIR/NativeMetal" >> "$CM_ENV"
+          echo "UNIXNU_NATIVEMETAL_DIR=$CM_BUILD_DIR/NativeMetal" >> "$CM_ENV"
+          rustup toolchain install stable --profile minimal --component rust-src
+          rustup default stable
+          mkdir -p "$CM_BUILD_DIR/ipsw-bin"
+          curl -fsSL "https://github.com/blacktop/ipsw/releases/download/v3.1.648/ipsw_3.1.648_macOS_arm64_extras.tar.gz" -o /tmp/ipsw.tgz
+          tar -xzf /tmp/ipsw.tgz -C "$CM_BUILD_DIR/ipsw-bin" ipsw
+          cp "$CM_BUILD_DIR/ipsw-bin/ipsw" "$(brew --prefix)/bin/ipsw" || true
+          ipsw version || "$CM_BUILD_DIR/ipsw-bin/ipsw" version
+      - name: Prepare installation
+        script: |
+          set -e
           export PATH="$CM_BUILD_DIR/ipsw-bin:$(brew --prefix rustup)/bin:$HOME/.cargo/bin:$(brew --prefix bison)/bin:$PATH"
           cd "$CM_BUILD_DIR/UniXNU"
           ./unixnu defconfig sheng_macos_defconfig -D ../device --os macos-27
