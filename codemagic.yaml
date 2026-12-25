@@ -46,10 +46,15 @@ workflows:
           echo "UNIXNU_NATIVEMETAL_DIR=$CM_BUILD_DIR/NativeMetal" >> "$CM_ENV"
           rustup toolchain install stable --profile minimal --component rust-src
           rustup default stable
+          mkdir -p "$CM_BUILD_DIR/ipsw-bin"
+          curl -fsSL "https://github.com/blacktop/ipsw/releases/download/v3.1.648/ipsw_3.1.648_macOS_arm64_extras.tar.gz" -o /tmp/ipsw.tgz
+          tar -xzf /tmp/ipsw.tgz -C "$CM_BUILD_DIR/ipsw-bin" ipsw
+          cp "$CM_BUILD_DIR/ipsw-bin/ipsw" "$(brew --prefix)/bin/ipsw" || true
+          ipsw version || "$CM_BUILD_DIR/ipsw-bin/ipsw" version
       - name: Prepare installation
         script: |
           set -e
-          export PATH="$(brew --prefix rustup)/bin:$HOME/.cargo/bin:$(brew --prefix bison)/bin:$PATH"
+          export PATH="$CM_BUILD_DIR/ipsw-bin:$(brew --prefix rustup)/bin:$HOME/.cargo/bin:$(brew --prefix bison)/bin:$PATH"
           cd "$CM_BUILD_DIR/UniXNU"
           ./unixnu defconfig sheng_macos_defconfig -D ../device --os macos-27
           ./unixnu fetch --os macos-27
@@ -57,7 +62,7 @@ workflows:
       - name: Build images (package.sh)
         script: |
           set -e
-          export PATH="$(brew --prefix rustup)/bin:$HOME/.cargo/bin:$(brew --prefix bison)/bin:$PATH"
+          export PATH="$CM_BUILD_DIR/ipsw-bin:$(brew --prefix rustup)/bin:$HOME/.cargo/bin:$(brew --prefix bison)/bin:$PATH"
           which cargo || true
           which rustup || true
           cd "$CM_BUILD_DIR/device"
