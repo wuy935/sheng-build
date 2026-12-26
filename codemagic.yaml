@@ -1,9 +1,9 @@
-# Codemagic 全新构建：device v1.0.0 + 官方 configs/companion-pins.toml 配套 commit
-# UniXNU=4a9aab78, NativeMetal=13fdbead, uefi-sheng=f8cd5789（2026-12-25 官方发布）
+# Codemagic 全新构建：官方 v1.0.0 tag（57c10652）+ unixnu_ref=24d4779e
+# device=UniXNU/UniXNU-sheng@57c10652, UniXNU=24d4779e, NativeMetal=13fdbead, uefi-sheng=f8cd5789
 # 全新生成 boot / payload / kernel / data.dbr（管理员 unixnu / wuy9315），不复用旧构建产物。
 workflows:
   sheng-macos-package:
-    name: sheng macOS 27.3 package (official companion pins)
+    name: sheng macOS 27.3 package (v1.0.0 release pin)
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
@@ -21,10 +21,10 @@ workflows:
         script: |
           set -e
           cd "$CM_BUILD_DIR"
-          git clone --recurse-submodules https://github.com/wuy935/UniXNU-sheng-upstream.git device
-          cd device && git checkout v1.0.0 && cd ..
+          git clone --recurse-submodules https://github.com/UniXNU/UniXNU-sheng.git device
+          cd device && git checkout 57c106525f340cb869d4f6f98501bc7a1fcbc054 && cd ..
           git clone --recurse-submodules https://github.com/UniXNU/UniXNU.git UniXNU
-          cd UniXNU && git checkout 4a9aab78c1f42c1819ad8e994da7743e4ad1e14a && cd ..
+          cd UniXNU && git checkout 24d4779e28a6536f18d42bdcb1ea5ce8f5a09009 && cd ..
           git clone https://github.com/UniXNU/NativeMetal.git NativeMetal
           cd NativeMetal && git checkout 13fdbead63070f54d7f0a95dfbbac80874fc1c81 && cd ..
           git clone https://github.com/UniXNU/uefi-sheng.git uefi-sheng
